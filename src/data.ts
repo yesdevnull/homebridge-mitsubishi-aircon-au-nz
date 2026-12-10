@@ -117,6 +117,26 @@ export enum WorkMode {
     AUTO = 8
 }
 
+/**
+ * Vertical vane position, as returned in `State.airdir` and accepted by the
+ * `AV<n>` Melview command.
+ *
+ * 0-5 run highest -> lowest; 7 is swing; 6 is not defined by the API.
+ * Verified against a live unit: 0 = Auto, 5 = straight down, 7 = swing.
+ *
+ * `airdir` is 0 both for AUTO (powered on) and for "no position"
+ * (powered off), so check `power` before interpreting it.
+ */
+export enum VanePosition {
+    AUTO = 0,
+    HIGHEST = 1,
+    HIGH = 2,
+    MIDDLE = 3,
+    LOW = 4,
+    DOWN = 5,
+    SWING = 7,
+}
+
 export interface Range {
     min: number;
     max: number;

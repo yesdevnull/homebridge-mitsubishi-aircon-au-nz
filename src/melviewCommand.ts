@@ -97,6 +97,13 @@ export class CommandRotationSpeed extends AbstractCommand {
   }
 }
 
+export class CommandVerticalVane extends AbstractCommand {
+  public execute(): string {
+    this.device.state!.airdir = this.value as number;
+    return 'AV' + this.device.state!.airdir;
+  }
+}
+
 export class CommandTemperature extends AbstractCommand {
   public execute(): string {
     this.device.state!.settemp = this.value as string;

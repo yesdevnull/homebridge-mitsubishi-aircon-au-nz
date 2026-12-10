@@ -1,12 +1,13 @@
 import { MelviewMitsubishiHomebridgePlatform } from '../platform.js';
 import { CharacteristicValue, PlatformAccessory, Service } from 'homebridge';
-import { WorkMode } from '../data.js';
+import { VanePosition, WorkMode } from '../data.js';
 import { AbstractService } from './abstractService.js';
 import {
   CommandPower,
   CommandRotationSpeed,
   CommandTargetHeaterCoolerState,
   CommandTemperature,
+  CommandVerticalVane,
 } from '../melviewCommand.js';
 import { WithUUID } from 'hap-nodejs';
 
@@ -49,6 +50,24 @@ export class HeatCoolService extends AbstractService {
     this.service.getCharacteristic(this.characteristic.HeatingThresholdTemperature).props.minValue = heat.min;
     this.service.getCharacteristic(this.characteristic.HeatingThresholdTemperature).props.maxValue = heat.max;
     this.service.getCharacteristic(this.characteristic.HeatingThresholdTemperature).props.minStep = this.platform.config.setHalfDegreeTemperature ? 0.5 : 1;
+
+    // Vertical vane. SwingMode is an optional characteristic of the
+    // HeaterCooler service, so enabling it adds no new service and therefore
+    // no second tile in the Home app.
+    const supportsVane =
+      this.device.capabilities?.hasairdir === 1 ||
+      this.device.state?.hasairdir === 1;
+
+    if (supportsVane) {
+      this.service.getCharacteristic(this.hap.Characteristic.SwingMode)
+        .onGet(this.getSwingMode.bind(this))
+        .onSet(this.setSwingMode.bind(this));
+      this.platform.log.info(
+        'Vertical vane control enabled for', this.accessory.displayName);
+    } else {
+      this.platform.log.info(
+        'Vertical vane control unavailable for', this.accessory.displayName);
+    }
 
     this.platform.log.debug(
       'Set characteristics for service', 
@@ -283,5 +302,31 @@ export class HeatCoolService extends AbstractService {
     default:
       return 20;
     }
+  }
+
+  /**
+   * `airdir` is 0 both for AUTO while powered on and for "no position" while
+   * powered off, so power is checked before the position is interpreted.
+   */
+  async getSwingMode(): Promise<CharacteristicValue> {
+    const sm = this.hap.Characteristic.SwingMode;
+    const state = this.device.state!;
+    if (state.power === 0) {
+      return sm.SWING_DISABLED;
+    }
+    return state.airdir === VanePosition.SWING
+      ? sm.SWING_ENABLED
+      : sm.SWING_DISABLED;
+  }
+
+  async setSwingMode(value: CharacteristicValue) {
+    const sm = this.hap.Characteristic.SwingMode;
+    const target = value === sm.SWING_ENABLED
+      ? VanePosition.SWING
+      : VanePosition.HIGHEST;
+
+    this.platform.log.debug('SwingMode ->', target);
+    await this.platform.melviewService?.command(
+      new CommandVerticalVane(target, this.device, this.platform));
   }
 }
